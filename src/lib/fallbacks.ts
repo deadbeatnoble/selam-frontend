@@ -92,46 +92,62 @@ export function getGuestChatResponse(message: string, chatType: string, language
     },
   };
 
-  const studyPlan = {
-    en: {
-      reply: "Here is a gentle study plan — one step at a time.",
+  const buildStudyPlan = (message: string, lang: Language) => {
+    const items = message
+      .split(/[\n,;]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 1);
+
+    const deadlines = lang === "am"
+      ? ["ዛሬ", "ነገ", "በሳምንቱ", "በሳምንቱ", "በወሩ"]
+      : lang === "om"
+        ? ["Har'a", "Boru", "Torban kana", "Torban kana", "Ji'a kana"]
+        : ["Today", "Tomorrow", "This week", "This week", "This month"];
+
+    const priorities = ["high", "medium", "medium", "low", "low"];
+
+    const todos =
+      items.length > 0
+        ? items.slice(0, 6).map((task, i) => ({
+            id: i + 1,
+            task,
+            deadline: deadlines[Math.min(i, deadlines.length - 1)],
+            priority: priorities[Math.min(i, priorities.length - 1)],
+            completed: false,
+          }))
+        : [
+            { id: 1, task: lang === "am" ? "አንድ ትንሽ ተግባር ይምረጡ" : lang === "om" ? "Hojii xiqqaa filadhu" : "Pick one small task to start", deadline: deadlines[0], priority: "high", completed: false },
+            { id: 2, task: lang === "am" ? "45 ደቂቃ በኋላ 10 ደቂቃ ዕረፍት" : lang === "om" ? "Daqiiqaa 45 booda boqonnaa 10" : "Take a 10-minute break after 45 minutes", deadline: deadlines[0], priority: "medium", completed: false },
+            { id: 3, task: lang === "am" ? "የተሳካውን ይገምግሙ" : lang === "om" ? "Waan xumurte ilaali" : "Review what you completed", deadline: deadlines[1], priority: "low", completed: false },
+          ];
+
+    const titles = { en: "Your Study Plan", am: "የእርስዎ የጥናት ዕቅድ", om: "Karoora barumsaa kee" };
+    const replies = {
+      en: items.length > 0
+        ? `Here's a gentle plan based on what you shared — ${items.length} item${items.length > 1 ? "s" : ""}, one step at a time.`
+        : "Here is a gentle study plan — one step at a time.",
+      am: items.length > 0
+        ? `ከሰጡን ዝርዝር መሠረት የተሰራ ለስላሳ ዕቅድ — አንድ እርምጃ በአንድ ጊዜ።`
+        : "ለስላሳ የጥናት ዕቅድ — አንድ እርምጃ በአንድ ጊዜ።",
+      om: items.length > 0
+        ? `Karoora tasgabbaa'aa waan qoodde irraa — tarkaanfii tokko yeroo tokkotti.`
+        : "Karoora barumsaa tasgabbaa'aa — tarkaanfii tokko yeroo tokkotti.",
+    };
+    const tipsMap = {
+      en: ["Start with the highest priority item.", "Rest is part of learning.", "Celebrate small wins."],
+      am: ["ከከፍተኛ ቅድሚያ ጀምር።", "ዕረፍት መማር አካል ነው።", "አነስተኛ ድሎችን ያክብሩ።"],
+      om: ["Wantoota dursa ol aanaa irraa jalqabi.", "Boqonnaan barumsaati.", "Mo'annoo xiqqaa kabaji."],
+    };
+
+    return {
+      reply: replies[lang],
       structured_data: {
         type: "study_plan",
-        title: "Your Study Plan",
-        todos: [
-          { id: 1, task: "Pick one small task to start with", deadline: "Today", priority: "high", completed: false },
-          { id: 2, task: "Take a 10-minute break after 45 minutes", deadline: "Today", priority: "medium", completed: false },
-          { id: 3, task: "Review what you completed — be kind to yourself", deadline: "Tonight", priority: "low", completed: false },
-        ],
-        tips: ["Start small. Progress counts.", "Rest is part of learning."],
+        title: titles[lang],
+        todos,
+        tips: tipsMap[lang],
       },
-    },
-    am: {
-      reply: "ለስላሳ የጥናት ዕቅድ — አንድ እርምጃ በአንድ ጊዜ።",
-      structured_data: {
-        type: "study_plan",
-        title: "የእርስዎ የጥናት ዕቅድ",
-        todos: [
-          { id: 1, task: "ለመጀመር አንድ ት nhỏ ተግባር ይምረጡ", deadline: "ዛሬ", priority: "high", completed: false },
-          { id: 2, task: "በ45 ደቂቃ后 10 ደቂቃ ዕረፍት", deadline: "ዛሬ", priority: "medium", completed: false },
-          { id: 3, task: "የተሳካላችሁን ይገምግሙ — ለራስዎ ይደግፉ", deadline: "ዛሬ ማታ", priority: "low", completed: false },
-        ],
-        tips: ["ከ nhỏ ጀምር። እ every step counts.", "ዕረፍት መማር አካል ነው።"],
-      },
-    },
-    om: {
-      reply: "Karoora barumsaa tasgabbaa'aa — tarkaanfii tokko yeroo tokkotti.",
-      structured_data: {
-        type: "study_plan",
-        title: "Karoora barumsaa kee",
-        todos: [
-          { id: 1, task: "Hojii xiqqaa jalqabuuf filadhu", deadline: "Har'a", priority: "high", completed: false },
-          { id: 2, task: "Daqiiqaa 45 booda boqonnaa daqiiqaa 10", deadline: "Har'a", priority: "medium", completed: false },
-          { id: 3, task: "Waan xumurte ilaali — of jalabbii", deadline: "Halkan", priority: "low", completed: false },
-        ],
-        tips: ["Xiqqaan jalqabi.", "Boqonnaan barumsaati."],
-      },
-    },
+    };
   };
 
   const supportSamples = {
@@ -156,7 +172,7 @@ export function getGuestChatResponse(message: string, chatType: string, language
 
   if (chatType === "breathing") return { ...breathing[lang], ai_available: true };
   if (chatType === "books") return { ...books[lang], ai_available: true };
-  if (chatType === "study_plan") return { ...studyPlan[lang], ai_available: true };
+  if (chatType === "study_plan") return { ...buildStudyPlan(message, lang), ai_available: true };
 
   const samples = supportSamples[lang];
   const idx = message.length % samples.length;

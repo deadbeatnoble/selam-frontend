@@ -3,17 +3,13 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Wind, Moon, BookOpen, Music, PenLine } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { t } from "@/lib/i18n";
 import AppShell from "@/components/AppShell";
 
 const items = [
-  { icon: Wind, labelKey: "stressRelief" as const, href: "/chat?type=breathing" },
-  { icon: Moon, labelKey: "sleepSupport" as const, href: "/chat" },
-  { icon: BookOpen, labelKey: "bookRecommendations" as const, href: "/chat?type=books" },
-  { icon: Music, labelKey: "focusMusic" as const, href: "/chat" },
-  { icon: PenLine, labelKey: "journal" as const, href: "/mood" },
+  { emoji: "🌬️", labelKey: "breathingExercise" as const, href: "/breathing" },
+  { emoji: "📚", labelKey: "studyPlanner" as const, href: "/chat?type=study_plan" },
 ];
 
 export default function WellnessPage() {
@@ -28,15 +24,20 @@ export default function WellnessPage() {
 
   return (
     <AppShell>
-      <div className="max-w-3xl mx-auto p-6 lg:p-10">
-        <h1 className="text-heading lg:text-4xl font-bold text-primary mb-6">{t(language, "wellnessHub")}</h1>
+      <div className="max-w-3xl mx-auto p-4 sm:p-6 lg:p-10">
+        <h1 className="font-display text-heading sm:text-3xl lg:text-4xl font-bold text-primary mb-2">
+          {t(language, "wellnessHub")}
+        </h1>
+        <p className="text-muted italic mb-6 sm:mb-8">&ldquo;{t(language, "wellnessQuote")}&rdquo;</p>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          {items.map(({ icon: Icon, labelKey, href }) => (
-            <Link key={labelKey} href={href} className="card flex items-center gap-4 hover:border-accent-muted/20 transition-colors py-5">
-              <div className="p-3 bg-accent-muted/15 rounded-xl">
-                <Icon className="w-7 h-7 text-accent" />
-              </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {items.map(({ emoji, labelKey, href }) => (
+            <Link
+              key={labelKey}
+              href={href}
+              className="card clickable-card flex items-center gap-4 py-6"
+            >
+              <span className="text-4xl">{emoji}</span>
               <span className="text-body-lg font-medium text-primary">{t(language, labelKey)}</span>
             </Link>
           ))}

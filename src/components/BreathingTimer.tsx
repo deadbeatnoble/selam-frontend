@@ -18,17 +18,31 @@ interface BreathingData {
   cycles: number;
 }
 
-export default function BreathingTimer({ data, language }: { data: BreathingData; language: Language }) {
+interface Props {
+  data: BreathingData;
+  language: Language;
+  fullscreen?: boolean;
+  onActiveChange?: (active: boolean) => void;
+}
+
+export default function BreathingTimer({ data, language, fullscreen = false, onActiveChange }: Props) {
   const [isActive, setIsActive] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const [timeLeft, setTimeLeft] = useState(0);
   const [currentCycle, setCurrentCycle] = useState(1);
   const [phase, setPhase] = useState("");
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [completed, setCompleted] = useState(false);
   const prevPhaseRef = useRef("");
 
+  const setActive = (active: boolean) => {
+    setIsActive(active);
+    onActiveChange?.(active);
+  };
+
   const start = () => {
-    setIsActive(true);
+    setCompleted(false);
+    setActive(true);
     setCurrentStep(0);
     setCurrentCycle(1);
     setTimeLeft(data.steps[0].duration_seconds);
@@ -37,11 +51,12 @@ export default function BreathingTimer({ data, language }: { data: BreathingData
   };
 
   const reset = () => {
-    setIsActive(false);
+    setActive(false);
     setCurrentStep(0);
     setCurrentCycle(1);
     setTimeLeft(0);
     setPhase("");
+    setCompleted(false);
     prevPhaseRef.current = "";
   };
 
@@ -51,7 +66,8 @@ export default function BreathingTimer({ data, language }: { data: BreathingData
         const nextStep = currentStep + 1;
         if (nextStep >= data.steps.length) {
           if (currentCycle >= data.cycles) {
-            setIsActive(false);
+            setActive(false);
+            setCompleted(true);
             if (soundEnabled) playChime();
             return 0;
           }
@@ -66,7 +82,7 @@ export default function BreathingTimer({ data, language }: { data: BreathingData
       }
       return prev - 1;
     });
-  }, [currentStep, currentCycle, data, soundEnabled]);
+  }, [currentStep, currentCycle, data, soundEnabled, onActiveChange]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -90,54 +106,92 @@ export default function BreathingTimer({ data, language }: { data: BreathingData
 
   const currentInstruction = isActive ? data.steps[currentStep]?.instruction : data.description;
 
-  return (
-    <div className="card text-center">
-      <div className="flex justify-between items-center mb-4">
-        <h3 className="text-lg font-semibold text-primary">{data.title}</h3>
-        <button
-          onClick={() => setSoundEnabled(!soundEnabled)}
-          className="p-2 rounded-xl bg-surface text-muted hover:text-accent transition-colors"
-          title={soundEnabled ? t(language, "soundOn") : t(language, "soundOff")}
-        >
-          {soundEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
-        </button>
-      </div>
-      <p className="text-body-lg text-muted mb-6">{currentInstruction}</p>
+  const wrapperClass = fullscreen
+    ? "relative z-10 flex flex-col items-center justify-center min-h-[70vh] px-4"
+    : "card text-center";
 
-      <div className="flex justify-center mb-6">
-        <div
-          className={`breathing-circle w-44 h-44 rounded-full flex items-center justify-center text-navy font-bold text-3xl ${phase}`}
-        >
-          {isActive ? timeLeft : "🌬️"}
+  return (
+    <div className={wrapperClass}>
+      {!fullscreen && (
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="text-lg font-semibold text-primary">{data.title}</h3>
+          <button
+            onClick={() => setSoundEnabled(!soundEnabled)}
+            className="p-2 rounded-xl bg-surface text-muted hover:text-accent transition-colors"
+            title={soundEnabled ? t(language, "soundOn") : t(language, "soundOff")}
+          >
+            {soundEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+          </button>
+        </div>
+      )}
+
+      {fullscreen && (
+        <p className="text-muted text-body-lg mb-8 text-center max-w-md italic">
+          &ldquo;{t(language, "breathingQuote")}&rdquo;
+        </p>
+      )}
+
+      <p className={`text-body-lg text-secondary mb-8 text-center ${fullscreen ? "max-w-sm" : ""}`}>
+        {currentInstruction}
+      </p>
+
+      <div className="flex justify-center mb-8">
+        <div className="relative">
+          {isActive && (
+            <div className="absolute inset-0 rounded-full breathing-ripple" />
+          )}
+          <div
+            className={`breathing-circle w-48 h-48 sm:w-56 sm:h-56 rounded-full flex flex-col items-center justify-center font-bold ${
+              phase || "idle"
+            } ${fullscreen ? "breathing-circle-lg" : ""}`}
+          >
+            {isActive ? (
+              <>
+                <span className="text-5xl sm:text-6xl font-display text-[var(--text-on-accent)]">{timeLeft}</span>
+                <span className="text-sm font-medium text-[var(--text-on-accent)] opacity-80 mt-1">
+                  {phaseLabel(phase)}
+                </span>
+              </>
+            ) : completed ? (
+              <span className="text-5xl">✨</span>
+            ) : (
+              <span className="text-5xl opacity-70">🌬️</span>
+            )}
+          </div>
         </div>
       </div>
 
       {isActive && (
-        <div className="mb-4">
-          <p className="text-2xl font-semibold text-accent">{phaseLabel(phase)}</p>
-          <p className="text-body-lg text-muted mt-1">
-            {t(language, "cycles")}: {currentCycle}/{data.cycles}
-          </p>
-        </div>
+        <p className="text-muted mb-6">
+          {t(language, "cycles")}: {currentCycle}/{data.cycles}
+        </p>
       )}
 
-      {!isActive && timeLeft === 0 && currentCycle > 1 && (
-        <p className="text-accent font-semibold mb-4 text-body-lg">{t(language, "complete")}</p>
+      {completed && (
+        <p className="text-accent font-semibold mb-6 text-body-lg font-display">{t(language, "complete")}</p>
       )}
 
-      <div className="flex gap-3 justify-center">
+      <div className="flex gap-3 justify-center flex-wrap">
         {!isActive ? (
-          <button onClick={start} className="btn-primary">
-            {t(language, "start")}
+          <button onClick={start} className="btn-primary min-w-[10rem]">
+            {completed ? t(language, "start") : t(language, "start")}
           </button>
         ) : (
-          <button onClick={() => setIsActive(false)} className="btn-secondary">
+          <button onClick={() => setActive(false)} className="btn-secondary min-w-[10rem]">
             {t(language, "pause")}
           </button>
         )}
-        <button onClick={reset} className="btn-secondary">
+        <button onClick={reset} className="btn-secondary min-w-[10rem]">
           {t(language, "reset")}
         </button>
+        {fullscreen && (
+          <button
+            onClick={() => setSoundEnabled(!soundEnabled)}
+            className="btn-secondary !min-h-[3.25rem] !py-4 !px-6"
+          >
+            {soundEnabled ? "🔊" : "🔇"}
+          </button>
+        )}
       </div>
     </div>
   );

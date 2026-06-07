@@ -47,29 +47,22 @@ export default function BookingCalendar({
     return cells;
   }, [viewMonth]);
 
-  const monthLabel = viewMonth.toLocaleDateString(
-    language === "am" ? "am-ET" : language === "om" ? "om-ET" : "en-US",
-    { month: "long", year: "numeric" }
-  );
+  const monthLabel = viewMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
   const weekdayLabels = useMemo(() => {
     const base = new Date(2024, 0, 7);
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(base);
       d.setDate(base.getDate() + i);
-      return d.toLocaleDateString(language === "en" ? "en-US" : "en-US", { weekday: "short" });
+      return d.toLocaleDateString("en-US", { weekday: "short" });
     });
-  }, [language]);
+  }, []);
 
   const formatTimeLabel = (slot: string) => {
     const [h, m] = slot.split(":").map(Number);
     const d = new Date();
     d.setHours(h, m, 0, 0);
-    return d.toLocaleTimeString(language === "en" ? "en-US" : "en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    });
+    return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
   };
 
   return (
@@ -81,7 +74,7 @@ export default function BookingCalendar({
             <button
               type="button"
               onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1))}
-              className="p-2 rounded-xl hover:bg-card text-muted hover:text-accent"
+              className="p-2 rounded-xl hover:bg-card text-muted hover:text-accent calm-focus"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -89,7 +82,7 @@ export default function BookingCalendar({
             <button
               type="button"
               onClick={() => setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1))}
-              className="p-2 rounded-xl hover:bg-card text-muted hover:text-accent"
+              className="p-2 rounded-xl hover:bg-card text-muted hover:text-accent calm-focus"
             >
               <ChevronRight className="w-5 h-5" />
             </button>
@@ -103,7 +96,7 @@ export default function BookingCalendar({
             ))}
           </div>
 
-          <div className="grid grid-cols-7 gap-1">
+          <div className="grid grid-cols-7 gap-1.5">
             {calendarDays.map((day, i) => {
               if (!day) return <div key={`empty-${i}`} />;
               const isPast = day < today;
@@ -118,14 +111,14 @@ export default function BookingCalendar({
                     onDateChange(day);
                     onTimeChange(null);
                   }}
-                  className={`aspect-square rounded-xl text-sm font-medium transition-all ${
+                  className={`calendar-day aspect-square rounded-xl text-sm font-medium transition-all ${
                     isPast
-                      ? "text-slate-600 cursor-not-allowed"
+                      ? "calendar-day-unavailable"
                       : isSelected
-                        ? "bg-accent text-[var(--text-on-accent)] shadow-lg scale-105"
+                        ? "calendar-day-selected"
                         : isToday
-                          ? "border-2 border-accent-muted/50 text-accent hover:bg-accent-muted/10"
-                          : "text-secondary hover:bg-card hover:text-accent"
+                          ? "calendar-day-today"
+                          : "calendar-day-available"
                   }`}
                 >
                   {day.getDate()}
@@ -155,12 +148,12 @@ export default function BookingCalendar({
                   type="button"
                   disabled={isPastSlot}
                   onClick={() => onTimeChange(slot)}
-                  className={`py-3 px-2 rounded-xl text-sm font-medium border-2 transition-all ${
+                  className={`time-slot py-3 px-2 rounded-xl text-sm font-medium transition-all ${
                     isPastSlot
-                      ? "border-soft text-slate-600 cursor-not-allowed"
+                      ? "time-slot-unavailable"
                       : active
-                        ? "border-teal bg-accent-muted/15 text-accent"
-                        : "border-soft text-secondary hover:border-accent-muted/40 hover:bg-accent-muted/5"
+                        ? "time-slot-selected"
+                        : "time-slot-available"
                   }`}
                 >
                   {formatTimeLabel(slot)}

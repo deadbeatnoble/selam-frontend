@@ -7,105 +7,73 @@ export interface BookPick {
   reason: string;
 }
 
-type MoodKey = "great" | "fine" | "stressed" | "overwhelmed";
+type RiskKey = "green" | "yellow" | "red";
 
-const BOOKS: Record<Language, Record<MoodKey, BookPick>> = {
+const ASSESSMENT_BOOKS: Record<Language, Record<RiskKey, BookPick>> = {
   en: {
-    great: {
+    green: {
       title: "Atomic Habits",
       author: "James Clear",
       description: "Small daily habits to keep your positive momentum going.",
-      reason: "You're feeling great — build on that energy with small wins.",
+      reason: "Your assessment shows you're doing well — build on that energy.",
     },
-    fine: {
-      title: "The Happiness Trap",
-      author: "Russ Harris",
-      description: "Acceptance and mindfulness for everyday balance.",
-      reason: "A gentle read for a steady, balanced day.",
-    },
-    stressed: {
+    yellow: {
       title: "Why Has Nobody Told Me This Before?",
       author: "Dr. Julie Smith",
       description: "Practical tools for stress, anxiety, and low mood.",
-      reason: "Because you mentioned feeling stressed today.",
+      reason: "Based on your assessment, these gentle strategies may help.",
     },
-    overwhelmed: {
+    red: {
       title: "Reasons to Stay Alive",
       author: "Matt Haig",
       description: "Honest, hopeful reflections on getting through hard times.",
-      reason: "When things feel heavy, this book meets you with warmth.",
+      reason: "Your assessment suggests extra care — this book meets you with warmth.",
     },
   },
   am: {
-    great: {
+    green: {
       title: "Atomic Habits",
       author: "James Clear",
       description: "አዎንታዊ ጉልበትዎን ለመጠበቅ ለአነስተኛ ዕለታዊ ልምዶች።",
-      reason: "ዛሬ በጣም ጥሩ ስሜት ስላለዎት።",
+      reason: "ግምገማዎ ጥሩ እንደሆነ ያሳያል — በዚህ ላይ ይገንቡ።",
     },
-    fine: {
-      title: "The Happiness Trap",
-      author: "Russ Harris",
-      description: "ለዕለታዊ ሚዛን ተቀባይነት እና mindfulness።",
-      reason: "ለተረጋጋ ቀን ለስላሳ ንባብ።",
-    },
-    stressed: {
+    yellow: {
       title: "Why Has Nobody Told Me This Before?",
       author: "Dr. Julie Smith",
       description: "ለጭንቀት እና ድብርት ተግባራዊ መሳሪያዎች።",
-      reason: "ዛሬ ተጭነት ስላሰማዎት።",
+      reason: "ከግምገማዎ መሠረት የሆኑ ለስላሳ ስትራቴጂዎች ሊረዱዎ ይችላሉ።",
     },
-    overwhelmed: {
+    red: {
       title: "Reasons to Stay Alive",
       author: "Matt Haig",
       description: "በከባድ ጊዜ ተስፋ የሚሰጥ ሐሳቦች።",
-      reason: "ነገሮች ከባድ ሲሰማዎት ይህ መጽሐፍ ይረዳዎታል።",
+      reason: "ግምገማዎ ተጨማሪ እንክብካቤ እንደሚያስፈልግ ያመለክታል።",
     },
   },
   om: {
-    great: {
+    green: {
       title: "Atomic Habits",
       author: "James Clear",
       description: "Gammachuu kee eeguuf amala guyyaa guyyaa xiqqaa.",
-      reason: "Har'a baay'ee gaarii jirta — gammachuu kanaan itti fufi.",
+      reason: "Madaalliin kee gaarii akka jiru agarsiisa — irratti ijaari.",
     },
-    fine: {
-      title: "The Happiness Trap",
-      author: "Russ Harris",
-      description: "Meeqannaa guyyaa guyyaaaf fudhatama fi mindfulness.",
-      reason: "Guyyaa tasgabbaa'aaaf dubbisuu salphaa.",
-    },
-    stressed: {
+    yellow: {
       title: "Why Has Nobody Told Me This Before?",
       author: "Dr. Julie Smith",
       description: "Meeshaalee dhiphinaaf fi yaaddoo tiif.",
-      reason: "Har'a dhiphina qabduu jirtu.",
+      reason: "Madaalliin kee irratti hundaa'uun tooftaalee kana si gargaaruu danda'u.",
     },
-    overwhelmed: {
+    red: {
       title: "Reasons to Stay Alive",
       author: "Matt Haig",
       description: "Yaada abdii yeroo ulfaataa keessatti.",
-      reason: "Yeroo ulfaatuu ta'u — kitaabni kun si deeggara.",
+      reason: "Madaalliin kee eegumsa dabalataa akka barbaachisu agarsiisa.",
     },
   },
 };
 
-export function getBookForMood(mood: string, language: Language): BookPick | null {
-  const key = mood as MoodKey;
-  if (!["great", "fine", "stressed", "overwhelmed"].includes(key)) return null;
-  return BOOKS[language]?.[key] || BOOKS.en[key];
-}
-
-export function getTodayMoodFromLocal(): { mood: string; notes?: string } | null {
-  if (typeof window === "undefined") return null;
-  const raw = localStorage.getItem("moodHistory");
-  if (!raw) return null;
-  const entries: Array<{ mood: string; notes?: string; created_at: string }> = JSON.parse(raw);
-  const today = new Date().toDateString();
-  const todayEntry = entries.find((e) => new Date(e.created_at).toDateString() === today);
-  return todayEntry ? { mood: todayEntry.mood, notes: todayEntry.notes } : null;
-}
-
-export function isToday(dateStr: string): boolean {
-  return new Date(dateStr).toDateString() === new Date().toDateString();
+export function getBookForAssessment(riskLevel: string, language: Language): BookPick | null {
+  const key = riskLevel as RiskKey;
+  if (!["green", "yellow", "red"].includes(key)) return null;
+  return ASSESSMENT_BOOKS[language]?.[key] || ASSESSMENT_BOOKS.en[key];
 }

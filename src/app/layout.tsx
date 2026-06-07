@@ -1,9 +1,19 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Fraunces, Nunito } from "next/font/google";
 import { AppProvider } from "@/context/AppContext";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const nunito = Nunito({
+  subsets: ["latin"],
+  variable: "--font-body",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "SelamMind - Mental Wellness",
@@ -18,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className={`${inter.variable} bg-app text-primary min-h-screen antialiased`}>
+      <body className={`${fraunces.variable} ${nunito.variable} bg-app text-primary min-h-screen antialiased`}>
         <AppProvider>{children}</AppProvider>
       </body>
     </html>

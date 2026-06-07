@@ -8,29 +8,40 @@ import { t } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import AppShell from "@/components/AppShell";
 import RiskBadge from "@/components/RiskBadge";
+import { getBookForAssessment, BookPick } from "@/lib/bookRecommendations";
+
+interface QuestionOption {
+  label: string;
+  score: number;
+}
 
 interface Question {
   id: number;
+  section?: string;
   category: string;
   text: string;
+  options?: QuestionOption[];
 }
 
 export default function AssessmentPage() {
   const { language, token, isLoading } = useApp();
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [options, setOptions] = useState<string[]>([]);
   const [currentQ, setCurrentQ] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [result, setResult] = useState<{
+    total_score?: number;
     stress_score: number;
     anxiety_score: number;
     depression_score: number;
     risk_level: string;
+    risk_tier?: string;
     recommendation: string;
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [evaluating, setEvaluating] = useState(false);
   const [error, setError] = useState("");
+  const [bookPick, setBookPick] = useState<BookPick | null>(null);
 
   useEffect(() => {
     if (!isLoading && localStorage.getItem("onboardingComplete") !== "true") router.push("/");
@@ -44,27 +55,21 @@ export default function AssessmentPage() {
     load
       .then(([start, existing]) => {
         setQuestions(start.questions);
-        setOptions(start.options);
-        if (existing) setResult(existing);
-        else if (!token) {
+        if (existing) {
+          setResult(existing);
+          setBookPick(getBookForAssessment(existing.risk_level, language));
+        } else if (!token) {
           const guest = localStorage.getItem("guestAssessment");
-          if (guest) setResult(JSON.parse(guest));
+          if (guest) {
+            const parsed = JSON.parse(guest);
+            setResult(parsed);
+            setBookPick(getBookForAssessment(parsed.risk_level, language));
+          }
         }
       })
       .catch(() => setError("Could not load assessment"))
       .finally(() => setLoading(false));
   }, [token, language]);
-
-  const handleAnswer = (score: number) => {
-    const newAnswers = { ...answers, [questions[currentQ].id]: score };
-    setAnswers(newAnswers);
-
-    if (currentQ < questions.length - 1) {
-      setCurrentQ(currentQ + 1);
-    } else {
-      submitAssessment(newAnswers);
-    }
-  };
 
   const submitAssessment = async (finalAnswers: Record<number, number>) => {
     const answerList = Object.entries(finalAnswers).map(([id, score]) => ({
@@ -75,21 +80,39 @@ export default function AssessmentPage() {
       if (token) {
         const res = await api.submitAssessment(answerList);
         setResult(res);
+        setBookPick(getBookForAssessment(res.risk_level, language));
       } else {
         const res = await api.submitAssessmentGuest(answerList, language);
         setResult(res);
         localStorage.setItem("guestAssessment", JSON.stringify(res));
+        setBookPick(getBookForAssessment(res.risk_level, language));
       }
     } catch {
       setError("Could not save assessment");
+    } finally {
+      setEvaluating(false);
+    }
+  };
+
+  const handleAnswer = (score: number) => {
+    const newAnswers = { ...answers, [questions[currentQ].id]: score };
+    setAnswers(newAnswers);
+
+    if (currentQ < questions.length - 1) {
+      setCurrentQ(currentQ + 1);
+    } else {
+      setEvaluating(true);
+      submitAssessment(newAnswers);
     }
   };
 
   const retake = () => {
     setResult(null);
+    setBookPick(null);
     setCurrentQ(0);
     setAnswers({});
     setError("");
+    setEvaluating(false);
   };
 
   if (isLoading) return null;
@@ -104,11 +127,30 @@ export default function AssessmentPage() {
     );
   }
 
+  if (evaluating) {
+    return (
+      <AppShell>
+        <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center">
+          <span className="text-5xl mb-6 animate-pulse-soft">🌱</span>
+          <h2 className="font-display text-heading font-bold text-primary mb-3">
+            {t(language, "evaluatingTitle")}
+          </h2>
+          <p className="text-body-lg text-muted max-w-md">{t(language, "evaluatingMessage")}</p>
+          <div className="flex gap-2 mt-8">
+            <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-accent animate-pulse" style={{ animationDelay: "0.2s" }} />
+            <span className="w-2 h-2 rounded-full bg-accent animate-pulse" style={{ animationDelay: "0.4s" }} />
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
+
   if (questions.length === 0) {
     return (
       <AppShell>
         <div className="max-w-lg mx-auto p-6 text-center">
-          <p className="text-red-400 mb-4">{error || "Assessment unavailable"}</p>
+          <p className="text-muted mb-4">{error || "Assessment unavailable"}</p>
           <button onClick={() => window.location.reload()} className="btn-primary">
             Retry
           </button>
@@ -120,20 +162,27 @@ export default function AssessmentPage() {
   if (result) {
     return (
       <AppShell>
-        <div className="max-w-3xl mx-auto p-6 lg:p-10">
-          <h1 className="text-heading font-bold text-primary mb-6">{t(language, "assessment")}</h1>
+        <div className="max-w-3xl mx-auto p-4 sm:p-6 lg:p-10">
+          <h1 className="font-display text-heading font-bold text-primary mb-6">{t(language, "assessmentComplete")}</h1>
 
           <div className="card text-center mb-6">
             <RiskBadge level={result.risk_level} language={language} />
-            <div className="grid grid-cols-3 gap-4 mt-6">
+            {result.total_score !== undefined && (
+              <p className="text-4xl font-bold text-accent mt-4">
+                {result.total_score}<span className="text-lg text-muted font-normal"> / 30</span>
+              </p>
+            )}
+            <p className="text-sm text-muted mt-1">{t(language, "totalScore")}</p>
+            <div className="grid grid-cols-3 gap-3 sm:gap-4 mt-6">
               {[
-                { label: t(language, "stress"), score: result.stress_score, color: "text-orange-500" },
-                { label: t(language, "anxiety"), score: result.anxiety_score, color: "text-yellow-500" },
-                { label: t(language, "depression"), score: result.depression_score, color: "text-red-500" },
+                { label: t(language, "moodSection"), score: result.stress_score, emoji: "🌸" },
+                { label: t(language, "anxiety"), score: result.anxiety_score, emoji: "💭" },
+                { label: t(language, "wellbeingSection"), score: result.depression_score, emoji: "🌿" },
               ].map((item) => (
-                <div key={item.label}>
-                  <p className={`text-3xl font-bold ${item.color}`}>{item.score}</p>
-                  <p className="text-sm text-muted">{item.label}</p>
+                <div key={item.label} className="p-3 sm:p-4 bg-surface rounded-xl">
+                  <span className="text-2xl block mb-1">{item.emoji}</span>
+                  <p className="text-2xl sm:text-3xl font-bold text-accent">{item.score}%</p>
+                  <p className="text-xs sm:text-sm text-muted">{item.label}</p>
                 </div>
               ))}
             </div>
@@ -143,6 +192,23 @@ export default function AssessmentPage() {
             <h3 className="font-semibold text-primary mb-2">{t(language, "recommendation")}</h3>
             <p className="text-muted text-body-lg">{result.recommendation}</p>
           </div>
+
+          {bookPick && (
+            <div className="card mb-6 border-accent-muted/30">
+              <div className="flex items-start gap-3">
+                <span className="text-3xl">📚</span>
+                <div>
+                  <p className="text-xs font-semibold text-accent uppercase tracking-wide mb-1">
+                    {t(language, "assessmentBookPick")}
+                  </p>
+                  <h3 className="font-bold text-primary text-body-lg">{bookPick.title}</h3>
+                  <p className="text-sm text-accent">{bookPick.author}</p>
+                  <p className="text-sm text-muted mt-2">{bookPick.reason}</p>
+                  <p className="text-sm text-muted mt-1">{bookPick.description}</p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {result.risk_level === "red" && (
             <Link href="/professionals" className="btn-primary w-full block text-center mb-3">
@@ -169,27 +235,32 @@ export default function AssessmentPage() {
 
   return (
     <AppShell>
-      <div className="max-w-3xl mx-auto p-6 lg:p-10">
-        <h1 className="text-heading font-bold text-primary mb-2">{t(language, "assessment")}</h1>
+      <div className="max-w-3xl mx-auto p-4 sm:p-6 lg:p-10">
+        <p className="text-sm text-muted italic mb-4">&ldquo;{t(language, "assessmentQuote")}&rdquo;</p>
+        <h1 className="font-display text-heading font-bold text-primary mb-2">{t(language, "assessment")}</h1>
+        <p className="text-body-lg text-muted mb-6">{t(language, "assessmentIntro")}</p>
 
-        <div className="w-full bg-surface rounded-full h-3 mb-6">
-          <div className="bg-teal h-3 rounded-full transition-all" style={{ width: `${progress}%` }} />
+        <div className="w-full bg-surface rounded-full h-2.5 mb-4">
+          <div className="bg-accent h-2.5 rounded-full transition-all duration-300" style={{ width: `${progress}%` }} />
         </div>
 
-        <p className="text-sm text-muted mb-2">
+        <p className="text-sm text-muted mb-4">
           {currentQ + 1} / {questions.length}
         </p>
 
         <div className="card mb-6">
+          {question.section && (
+            <p className="text-xs font-semibold text-accent uppercase tracking-wide mb-2">{question.section}</p>
+          )}
           <p className="text-body-lg font-medium text-primary mb-6">{question.text}</p>
           <div className="space-y-2">
-            {options.map((opt, i) => (
+            {(question.options ?? []).map((opt) => (
               <button
-                key={i}
-                onClick={() => handleAnswer(i)}
-                className="w-full text-left px-5 py-4 lg:py-5 rounded-xl border border-soft hover:border-accent-muted/40 hover:bg-accent-muted/10 transition-all text-primary text-body-lg"
+                key={opt.score}
+                onClick={() => handleAnswer(opt.score)}
+                className="w-full text-left px-4 sm:px-5 py-4 rounded-xl border border-soft hover:border-accent hover:bg-accent-muted/15 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 text-primary text-body-lg cursor-pointer"
               >
-                {opt}
+                {opt.label}
               </button>
             ))}
           </div>
