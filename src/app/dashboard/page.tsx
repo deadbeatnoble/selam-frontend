@@ -8,7 +8,9 @@ import { t } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import AppShell from "@/components/AppShell";
 import RiskBadge from "@/components/RiskBadge";
-import { getBookForAssessment, BookPick } from "@/lib/bookRecommendations";
+import { getBooksForAssessment, type BookPick } from "@/lib/bookRecommendations";
+import { getExperiencesForAssessment, type ExperiencePick } from "@/lib/experienceRecommendations";
+import WellnessPicks from "@/components/WellnessPicks";
 
 export default function DashboardPage() {
   const { language, user, token, isGuest, isLoading } = useApp();
@@ -21,8 +23,25 @@ export default function DashboardPage() {
     risk_level: string;
     recommendation: string;
   } | null>(null);
-  const [bookPick, setBookPick] = useState<BookPick | null>(null);
-  const [dismissedBook, setDismissedBook] = useState(false);
+  const [bookPicks, setBookPicks] = useState<BookPick[]>([]);
+  const [experiencePicks, setExperiencePicks] = useState<ExperiencePick[]>([]);
+  const [dismissedPicks, setDismissedPicks] = useState(false);
+
+  const loadWellnessPicks = (data: {
+    risk_level: string;
+    stress_score: number;
+    anxiety_score: number;
+    depression_score: number;
+  }) => {
+    const scores = {
+      risk_level: data.risk_level,
+      stress_score: data.stress_score,
+      anxiety_score: data.anxiety_score,
+      depression_score: data.depression_score,
+    };
+    setBookPicks(getBooksForAssessment(data.risk_level, language, scores, 3));
+    setExperiencePicks(getExperiencesForAssessment(data.risk_level, language, scores));
+  };
 
   useEffect(() => {
     if (!isLoading && localStorage.getItem("onboardingComplete") !== "true") {
@@ -35,7 +54,7 @@ export default function DashboardPage() {
       api.getAssessmentResult().then((res) => {
         if (res) {
           setAssessment(res);
-          setBookPick(getBookForAssessment(res.risk_level, language));
+          loadWellnessPicks(res);
         }
       }).catch(() => {});
     } else {
@@ -43,7 +62,7 @@ export default function DashboardPage() {
       if (guest) {
         const parsed = JSON.parse(guest);
         setAssessment(parsed);
-        setBookPick(getBookForAssessment(parsed.risk_level, language));
+        loadWellnessPicks(parsed);
       }
     }
   }, [token, language]);
@@ -123,28 +142,13 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {bookPick && !dismissedBook && assessment && (
-          <div className="card mb-6 lg:mb-8 border-accent-muted/30 relative overflow-hidden">
-            <div className="flex items-start gap-3 sm:gap-4">
-              <span className="text-3xl sm:text-4xl flex-shrink-0">📚</span>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-accent uppercase tracking-wide mb-1">
-                  {t(language, "assessmentBookPick")}
-                </p>
-                <h3 className="font-bold text-primary text-body-lg">{bookPick.title}</h3>
-                <p className="text-sm text-accent">{bookPick.author}</p>
-                <p className="text-sm text-muted mt-2">{bookPick.reason}</p>
-                <p className="text-sm text-muted mt-1">{bookPick.description}</p>
-              </div>
-              <button
-                onClick={() => setDismissedBook(true)}
-                className="text-muted hover:text-secondary text-sm flex-shrink-0 calm-focus"
-                aria-label="Dismiss"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
+        {!dismissedPicks && assessment && (bookPicks.length > 0 || experiencePicks.length > 0) && (
+          <WellnessPicks
+            books={bookPicks}
+            experiences={experiencePicks}
+            language={language}
+            onDismiss={() => setDismissedPicks(true)}
+          />
         )}
 
         <p className="text-sm text-muted mb-4">{t(language, "professionalOnlyWhenNeeded")}</p>

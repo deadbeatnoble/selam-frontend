@@ -1,5 +1,6 @@
 import { Language } from "./i18n";
 import { getGuestChatResponse } from "./fallbacks";
+import { api } from "./api";
 
 export interface ChatResult {
   reply: string;
@@ -8,9 +9,12 @@ export interface ChatResult {
   ai_available: boolean;
 }
 
-const SAMPLE_DELAY_MS = 350;
+export type ChatHistoryMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
 
-/** Instant sample responses while AI is disabled. */
+/** Offline fallback when the backend or AI provider is unreachable. */
 export function getDemoChatResponse(message: string, chatType: string, language: Language): ChatResult {
   const base = getGuestChatResponse(message, chatType, language);
   return {
@@ -25,12 +29,22 @@ export async function fetchChatResponse(
   message: string,
   chatType: string,
   language: Language,
-  _isGuest: boolean,
-  _api?: {
-    chatGuest: (m: string, t: string, l: string) => Promise<ChatResult>;
-    chat: (m: string, t: string, l: string) => Promise<ChatResult>;
-  }
+  isGuest: boolean,
+  apiClient: {
+    chatGuest: (
+      m: string,
+      t: string,
+      l: string,
+      h?: ChatHistoryMessage[]
+    ) => Promise<ChatResult>;
+    chat: (m: string, t: string, l: string, h?: ChatHistoryMessage[]) => Promise<ChatResult>;
+  } = api,
+  history: ChatHistoryMessage[] = []
 ): Promise<ChatResult> {
-  await new Promise((r) => setTimeout(r, SAMPLE_DELAY_MS));
-  return getDemoChatResponse(message, chatType, language);
+  try {
+    const call = isGuest ? apiClient.chatGuest : apiClient.chat;
+    return await call(message, chatType, language, history);
+  } catch {
+    return getDemoChatResponse(message, chatType, language);
+  }
 }

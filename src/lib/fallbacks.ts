@@ -61,7 +61,10 @@ export function getGuestChatResponse(message: string, chatType: string, language
         title: "Recommended Reads",
         books: [
           { title: "The Gifts of Imperfection", author: "Brené Brown", description: "A warm guide to self-compassion." },
+          { title: "Atomic Habits", author: "James Clear", description: "Small habits that build steady wellbeing." },
+          { title: "The Anxiety Toolkit", author: "Alice Boyes", description: "Practical exercises for worry and stress." },
           { title: "Reasons to Stay Alive", author: "Matt Haig", description: "Hopeful reflections for hard days." },
+          { title: "Ikigai", author: "Héctor García & Francesc Miralles", description: "Purpose and balance for everyday life." },
           { title: "Mindfulness in Plain English", author: "Bhante Henepola Gunaratana", description: "Simple steps to calm your mind." },
         ],
       },

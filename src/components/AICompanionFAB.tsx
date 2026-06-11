@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/context/AppContext";
 import { t } from "@/lib/i18n";
-import { fetchChatResponse } from "@/lib/chatResponses";
+import { fetchChatResponse, type ChatHistoryMessage } from "@/lib/chatResponses";
+import { api } from "@/lib/api";
 import CompanionIcon from "@/components/CompanionIcon";
 
 interface Message {
@@ -13,12 +14,13 @@ interface Message {
 }
 
 export default function AICompanionFAB() {
-  const { language } = useApp();
+  const { language, isGuest } = useApp();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [showHighRisk, setShowHighRisk] = useState(false);
+  const [aiOnline, setAiOnline] = useState<boolean | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -41,7 +43,14 @@ export default function AICompanionFAB() {
     setInput("");
     setMessages((prev) => [...prev, { role: "user", content: text }]);
     setSending(true);
-    const res = await fetchChatResponse(text, "support", language, true);
+    const history: ChatHistoryMessage[] = messages
+      .filter((m, i) => !(i === 0 && m.role === "ai"))
+      .map((m) => ({
+        role: m.role === "user" ? "user" : "assistant",
+        content: m.content,
+      }));
+    const res = await fetchChatResponse(text, "support", language, isGuest, api, history);
+    setAiOnline(res.ai_available);
     setMessages((prev) => [...prev, { role: "ai", content: res.reply }]);
     const sd = res.structured_data as { high_risk?: boolean; show_professional?: boolean } | null;
     if (sd?.high_risk || sd?.show_professional) setShowHighRisk(true);
@@ -72,7 +81,9 @@ export default function AICompanionFAB() {
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-display font-semibold text-primary text-lg">{t(language, "catName")}</p>
-            <p className="text-sm text-muted">{t(language, "sampleModeHint")}</p>
+            <p className="text-sm text-muted">
+              {aiOnline === false ? t(language, "sampleModeHint") : t(language, "aiOnlineHint")}
+            </p>
           </div>
           <button
             onClick={() => setOpen(false)}

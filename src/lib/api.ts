@@ -77,21 +77,31 @@ export const api = {
       recommendation: string;
     } | null>("/assessment/result"),
 
-  chat: (message: string, chat_type: string, language: string) =>
+  chat: (
+    message: string,
+    chat_type: string,
+    language: string,
+    history: Array<{ role: "user" | "assistant"; content: string }> = []
+  ) =>
     request<{
       reply: string;
       chat_type: string;
       structured_data: Record<string, unknown> | null;
       ai_available: boolean;
-    }>("/chat", { method: "POST", body: JSON.stringify({ message, chat_type, language }) }),
+    }>("/chat", { method: "POST", body: JSON.stringify({ message, chat_type, language, history }) }),
 
-  chatGuest: (message: string, chat_type: string, language: string) =>
+  chatGuest: (
+    message: string,
+    chat_type: string,
+    language: string,
+    history: Array<{ role: "user" | "assistant"; content: string }> = []
+  ) =>
     request<{
       reply: string;
       chat_type: string;
       structured_data: Record<string, unknown> | null;
       ai_available: boolean;
-    }>("/chat/guest", { method: "POST", body: JSON.stringify({ message, chat_type, language }) }),
+    }>("/chat/guest", { method: "POST", body: JSON.stringify({ message, chat_type, language, history }) }),
 
   getAiStatus: () =>
     request<{

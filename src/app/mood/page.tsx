@@ -8,6 +8,11 @@ import { t } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import AppShell from "@/components/AppShell";
 import MoodHistoryViz from "@/components/MoodHistoryViz";
+import WellnessPicks from "@/components/WellnessPicks";
+import { getBooksForMood } from "@/lib/bookRecommendations";
+import { getExperiencesForMood } from "@/lib/experienceRecommendations";
+import type { BookPick } from "@/lib/bookRecommendations";
+import type { ExperiencePick } from "@/lib/experienceRecommendations";
 
 const moods = [
   { key: "great", emoji: "😊" },
@@ -30,6 +35,8 @@ export default function MoodPage() {
   const [notes, setNotes] = useState("");
   const [saved, setSaved] = useState(false);
   const [showAssessmentPrompt, setShowAssessmentPrompt] = useState(false);
+  const [moodBookPicks, setMoodBookPicks] = useState<BookPick[]>([]);
+  const [moodExperiencePicks, setMoodExperiencePicks] = useState<ExperiencePick[]>([]);
   const [history, setHistory] = useState<Array<{ mood: string; notes?: string | null; created_at: string }>>([]);
 
   useEffect(() => {
@@ -53,6 +60,9 @@ export default function MoodPage() {
     setSelected(null);
     setNotes("");
     setHistory((prev) => [{ mood: moodToSave, notes, created_at: new Date().toISOString() }, ...prev].slice(0, 30));
+
+    setMoodBookPicks(getBooksForMood(moodToSave, language, moodToSave === "great" || moodToSave === "fine" ? 1 : 2));
+    setMoodExperiencePicks(getExperiencesForMood(moodToSave, language));
 
     if (moodToSave === "stressed" || moodToSave === "overwhelmed") {
       setShowAssessmentPrompt(true);
@@ -99,6 +109,10 @@ export default function MoodPage() {
               {saved ? "✓ " + t(language, "saved") : t(language, "send")}
             </button>
           </div>
+        )}
+
+        {saved && (moodBookPicks.length > 0 || moodExperiencePicks.length > 0) && (
+          <WellnessPicks books={moodBookPicks} experiences={moodExperiencePicks} language={language} />
         )}
 
         {showAssessmentPrompt && (

@@ -8,7 +8,9 @@ import { t } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import AppShell from "@/components/AppShell";
 import RiskBadge from "@/components/RiskBadge";
-import { getBookForAssessment, BookPick } from "@/lib/bookRecommendations";
+import { getBooksForAssessment, type BookPick } from "@/lib/bookRecommendations";
+import { getExperiencesForAssessment, type ExperiencePick } from "@/lib/experienceRecommendations";
+import WellnessPicks from "@/components/WellnessPicks";
 
 interface QuestionOption {
   label: string;
@@ -41,7 +43,24 @@ export default function AssessmentPage() {
   const [loading, setLoading] = useState(true);
   const [evaluating, setEvaluating] = useState(false);
   const [error, setError] = useState("");
-  const [bookPick, setBookPick] = useState<BookPick | null>(null);
+  const [bookPicks, setBookPicks] = useState<BookPick[]>([]);
+  const [experiencePicks, setExperiencePicks] = useState<ExperiencePick[]>([]);
+
+  const loadWellnessPicks = (data: {
+    risk_level: string;
+    stress_score: number;
+    anxiety_score: number;
+    depression_score: number;
+  }) => {
+    const scores = {
+      risk_level: data.risk_level,
+      stress_score: data.stress_score,
+      anxiety_score: data.anxiety_score,
+      depression_score: data.depression_score,
+    };
+    setBookPicks(getBooksForAssessment(data.risk_level, language, scores, 3));
+    setExperiencePicks(getExperiencesForAssessment(data.risk_level, language, scores));
+  };
 
   useEffect(() => {
     if (!isLoading && localStorage.getItem("onboardingComplete") !== "true") router.push("/");
@@ -57,13 +76,13 @@ export default function AssessmentPage() {
         setQuestions(start.questions);
         if (existing) {
           setResult(existing);
-          setBookPick(getBookForAssessment(existing.risk_level, language));
+          loadWellnessPicks(existing);
         } else if (!token) {
           const guest = localStorage.getItem("guestAssessment");
           if (guest) {
             const parsed = JSON.parse(guest);
             setResult(parsed);
-            setBookPick(getBookForAssessment(parsed.risk_level, language));
+            loadWellnessPicks(parsed);
           }
         }
       })
@@ -80,12 +99,12 @@ export default function AssessmentPage() {
       if (token) {
         const res = await api.submitAssessment(answerList);
         setResult(res);
-        setBookPick(getBookForAssessment(res.risk_level, language));
+        loadWellnessPicks(res);
       } else {
         const res = await api.submitAssessmentGuest(answerList, language);
         setResult(res);
         localStorage.setItem("guestAssessment", JSON.stringify(res));
-        setBookPick(getBookForAssessment(res.risk_level, language));
+        loadWellnessPicks(res);
       }
     } catch {
       setError("Could not save assessment");
@@ -108,7 +127,8 @@ export default function AssessmentPage() {
 
   const retake = () => {
     setResult(null);
-    setBookPick(null);
+    setBookPicks([]);
+    setExperiencePicks([]);
     setCurrentQ(0);
     setAnswers({});
     setError("");
@@ -193,21 +213,8 @@ export default function AssessmentPage() {
             <p className="text-muted text-body-lg">{result.recommendation}</p>
           </div>
 
-          {bookPick && (
-            <div className="card mb-6 border-accent-muted/30">
-              <div className="flex items-start gap-3">
-                <span className="text-3xl">📚</span>
-                <div>
-                  <p className="text-xs font-semibold text-accent uppercase tracking-wide mb-1">
-                    {t(language, "assessmentBookPick")}
-                  </p>
-                  <h3 className="font-bold text-primary text-body-lg">{bookPick.title}</h3>
-                  <p className="text-sm text-accent">{bookPick.author}</p>
-                  <p className="text-sm text-muted mt-2">{bookPick.reason}</p>
-                  <p className="text-sm text-muted mt-1">{bookPick.description}</p>
-                </div>
-              </div>
-            </div>
+          {(bookPicks.length > 0 || experiencePicks.length > 0) && (
+            <WellnessPicks books={bookPicks} experiences={experiencePicks} language={language} />
           )}
 
           {result.risk_level === "red" && (
